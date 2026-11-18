@@ -7,6 +7,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -72,17 +73,28 @@ public class WebSecurityConfig  {
             .requestMatchers("/register","/register/**","/login", "/error","/api/register/auth/**", "/webjars/**").permitAll()
             .anyRequest().authenticated()
         )
+        
+        //for oauth2 of gmail 
         .oauth2Login(oauth2 -> oauth2
         		.loginPage("/login")
         	    .userInfoEndpoint(userInfo -> userInfo.userService(customOAuth2UserService))
-        	    .defaultSuccessUrl("/quan-ly", true)
+        	    .defaultSuccessUrl("/quan-ly", true) //when logout
         );
+    	
+    	//for logout
     	http
 		.formLogin((form) -> form .loginPage("/login") // somehow this line
 				.defaultSuccessUrl("/quan-ly",true).permitAll()
 				)
 		.logout((logout)
-		 -> logout.logoutUrl("/logout").permitAll());	
+		 -> logout.logoutUrl("/logout").permitAll());
+    	
+    	//for when expired-access it return login-page instead of 404-page
+    	http.exceptionHandling(exception -> exception
+                .authenticationEntryPoint(
+                        new LoginUrlAuthenticationEntryPoint("/login")
+                    )
+                );
     	return http.build();
     }
 	
