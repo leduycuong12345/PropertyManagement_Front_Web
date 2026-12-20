@@ -20,6 +20,224 @@ function formatValuesToWithComma_PrintFunction(value)
 	// Format the number with commas every 3 digits
 	      return formattedNumber = value.toLocaleString();
 }
+async function generatePDF_downloadPaidOrderListFunction(dataHTML,pdfName)
+{
+	      
+	//create html 
+	const temp = document.createElement("div");
+	temp.id = pdfName;
+	temp.style.padding = "40px";
+	
+	temp.innerHTML = dataHTML;
+	
+	//temp add to html to generate pdf then remove later on
+	document.body.appendChild(temp);
+	
+	//generate pdf and download
+	try {
+		const el = document.getElementById(pdfName);
+	    const canvas = await html2canvas(el, {
+	        scale: 2,
+	        useCORS: true,            // for external images/fonts
+		    windowWidth: 794,         // fixes the Bootstrap breakpoint (794px ≈ A4 at 96dpi)
+    		scrollY: -window.scrollY  // avoids offset issues when the page is scrolled
+	    });
+	    
+	    
+		//temp add to html to generate pdf then remove later on
+		//document.body.removeChild(temp);
+		
+	    const imgData = canvas.toDataURL("image/png");
+	
+	    const { jsPDF } = window.jspdf;
+	    
+	  	const pdf = new jsPDF('p', 'mm', 'a4');
+	
+	  	//const pageWidth = pdf.internal.pageSize.getWidth();   // 210
+	    const pageWidth =210;
+	    const pageHeight = pdf.internal.pageSize.getHeight(); // 297
+	    const imgHeight = (canvas.height * pageWidth) / canvas.width;
+	
+	  	// single page or multi-page
+	  	let heightLeft = imgHeight;
+	  	let position = 0;
+	
+	  	pdf.addImage(imgData, 'PNG', 0, position, pageWidth, imgHeight);
+	  	heightLeft -= pageHeight;
+	
+	  	while (heightLeft > 0) {
+	    	position = heightLeft - imgHeight;
+	    	pdf.addPage();
+	    	pdf.addImage(imgData, 'PNG', 0, position, pageWidth, imgHeight);
+	    	heightLeft -= pageHeight;
+	  	}
+	
+	    pdf.save(pdfName+".pdf");
+	} catch (error) {
+	    console.error(error);
+	    temp.remove();
+	}
+}
+async function downloadPaidOrder(object){
+	var selectedMonth=$('li[name="selectedMonth"]').children("a").children("span").text();
+      var selectedYear=$('input[name="selectedYear"]').val();
+      var propertyName=$(object).closest('tr').children('td[name="propertyName"]').children("p:eq(0)").text();
+      var propertyRentPrice=safeLoadFloatValue($(object).closest('tr').children('input[name="propertyRentPrice"]').val());//don gia tien phong
+      var totalRentCost=$(object).closest('tr').children('td').children('div').children('p[name="totalRentCost"]').text();// tong tien phong da duoc convert k can  parseFloat nua
+	  var totalAmount=$(object).closest('tr').children('td[name="totalAmount"]').children('p:eq(0)').text();//tong gia tri order da duoc convert k can parseFloat nua
+	  var remainingAmount=safeLoadFloatValue($(object).closest('tr').children('input[name="remainingAmount"]').val());//tong tien can phai thanh toan cua phieu thu tien nay
+	  var totalDay=safeLoadFloatValue($(object).closest('tr').children('td[name="totalDay"]').children('p:eq(0)').text());
+      var totalMonth=safeLoadFloatValue($(object).closest('tr').children('td[name="totalMonth"]').children('p:eq(0)').text());
+	  var deligatedTenantName=$(object).closest('tr').children('input[name="deligatedTenantName"]').val();
+	  var deligatedTenantPhoneNumber=$(object).closest('tr').children('input[name="deligatedTenantPhoneNumber"]').val();
+	  var expanseNote=$(object).closest('tr').children('input[name="expanseNote"]').val();
+	  var expanseType=$(object).closest('tr').children('td').children('input[name="expanseType"]').val();
+	  var expanseCost=safeLoadFloatValue($(object).closest('tr').children('td').children('input[name="expanseCost"]').val());
+	  var amountFinal=safeLoadFloatValue($(object).closest('tr').children('input[name="debtAmount"]').val());
+	  var previousDebtAmount=(amountFinal-remainingAmount)  ;      
+      //get expansePreviousReadingValue
+      var recurringExpansePreviousReadingValueList=[];
+      recurringExpansePreviousReadingValueList=$(object).closest('tr').children("td[name='previousReadingValue']");
+      //get expanseCurrentReadingValue
+      var recurringExpanseCurrentReadingValueList=[];
+      recurringExpanseCurrentReadingValueList=$(object).closest('tr').children("td[name='currentReadingValue']"); 
+      //get expansetotalCost
+      var recurringExpanseTotalCostList=[];
+      recurringExpanseTotalCostList=$(object).closest('tr').children("td[name='totalExpanseCost']"); 
+      var recurringExpansePriceList=[];
+      recurringExpansePriceList=$(object).closest('tr').children("input[name='expansePrice']"); 
+      var recurringExpanseQuantityList=[];
+      recurringExpanseQuantityList=$(object).closest('tr').children("input[name='expanseQuantity']"); 
+      
+      const recurringExpanseList=[];
+      
+	  // Now you can work with the selected elements expanseHeader
+	$("input[name='expanseHeader']").each(function(index, element) {
+	       var recurringExpanseName= $(element).val(); 
+	       var previousReadingValue=safeLoadFloatValue($(recurringExpansePreviousReadingValueList[index]).children('input[name="previousReadingValue"]').val());
+	       var currentReadingValue=safeLoadFloatValue($(recurringExpanseCurrentReadingValueList[index]).children('input[name="currentReadingValue"]').val());
+	       var totalExpanseCost=safeLoadFloatValue($(recurringExpanseTotalCostList[index]).children('input[name="totalExpanseCost"]').val());
+	       var expansePrice=safeLoadFloatValue($(recurringExpansePriceList[index]).val());
+	       var expanseQuantity=safeLoadFloatValue($(recurringExpanseQuantityList[index]).val());
+	       if(currentReadingValue!=0 && currentReadingValue>previousReadingValue)//this recurringExpanse s currently active.
+	       {
+			   var recurringExpanse={
+				   recurringExpanseName:recurringExpanseName,
+				   previousReadingValue:previousReadingValue,
+				   currentReadingValue:currentReadingValue,
+				   totalExpanseCost:totalExpanseCost,
+				   expansePrice:expansePrice,
+				   expanseQuantity:expanseQuantity
+			   }
+			   recurringExpanseList.push(recurringExpanse);
+		   }
+	  });
+	  
+	  //make order HTML 
+	  // Điền thông tin vào biểu mẫu
+	   var orderHtml= `
+	    	<h3 style='text-align: center;'>Tháng ${selectedMonth}/${selectedYear}</h2>
+	        <h2 style='text-align: center;'>Phiếu thu tiền</h2>
+	        <h4 style='text-align: center;'>Phòng ${propertyName}</h4>
+	        <p>Tên khách hàng: ${deligatedTenantName}</p>
+	        <p>Số điện thoại khách hàng: ${deligatedTenantPhoneNumber}</p>
+	        <table class="table table-bordered table-striped align-middle" >
+	            <thead>
+	                <tr>
+	                    <th>Tên chi phí</th>
+	                    <th>Đơn giá</th>
+	                    <th>Số tháng trước</th>
+	                    <th>Số tháng này</th>
+	                    <th>Tiêu thụ</th>
+	                    <th>Thành tiền</th>
+	                </tr>
+	            </thead>
+	            <tbody>
+	    `;
+	    
+	
+	    recurringExpanseList.forEach(function(recurringExpanse) {
+	        orderHtml += `
+	            <tr>
+	                <td>${formatValuesToWithComma_PrintFunction( recurringExpanse.recurringExpanseName )}</td>
+	                <td>${formatValuesToWithComma_PrintFunction( recurringExpanse.expansePrice )}</td>
+	                <td>${formatValuesToWithComma_PrintFunction( recurringExpanse.previousReadingValue )}</td>
+	                <td>${formatValuesToWithComma_PrintFunction( recurringExpanse.currentReadingValue )}</td>
+	                <td>${formatValuesToWithComma_PrintFunction( recurringExpanse.expanseQuantity )}</td>
+	                <td>${formatValuesToWithComma_PrintFunction( recurringExpanse.totalExpanseCost )}</td>
+	            </tr>
+	        `;
+	    });
+	    orderHtml += `
+	    		   <tr>
+	    		   		<td colspan="6"></td>
+	    		   </tr>`;
+	     if(expanseType)
+	     {
+			 orderHtml += `
+	    		   <tr>
+	                   <td>Chi phí phát sinh</td>
+	                   <td colspan="4"> Chi tiết : ${expanseNote} </td>
+	                   <td>-${formatValuesToWithComma_PrintFunction( expanseCost )}</td>
+	                   `;
+		 }
+		 else
+		 {
+			 orderHtml += `
+	    		   <tr>
+	                   <td>Chi phí phát sinh</td>
+	                   <td colspan="4"> Chi tiết : ${expanseNote} </td>
+	                   <td>+${formatValuesToWithComma_PrintFunction( expanseCost )}</td>
+	                   `;
+		 }
+	  	 
+	     orderHtml += `
+	               </tr>
+	               <tr>
+	                   <td>Giá phòng</td>
+	                   <td>${formatValuesToWithComma_PrintFunction( propertyRentPrice )}</td>
+	                   <td colspan="3">Số tháng: ${totalMonth} + Số ngày: ${totalDay}  </td>
+	                   <td>${totalRentCost}</td>
+	               </tr>
+	               <tr>
+	                   <td colspan="5">Tổng phiếu thu tiền</td>
+	                   <td>${totalAmount}</td>
+	               </tr>
+	               <tr>
+	                   <td colspan="5">Tổng nợ</td>
+	                   <td>${parseInt(previousDebtAmount).toLocaleString()}</td>
+	               </tr>
+	               <tr>
+	                   <td colspan="5">Tổng tiền còn phải thanh toán</td>
+	                   <td>${parseInt(amountFinal).toLocaleString()}</td>
+	               </tr>
+	               
+	            </tbody>
+	        </table>
+	        <div class="row">
+	        	<div class="col"></div>
+	        	<div class="col"></div>
+	        	<div class="col">
+	        	<h5>Đại diện tài sản</h5>
+	        	</div>
+	        </div>
+	        
+	    `;
+	
+	pdfName=selectedMonth+"_"+selectedYear+"_"+propertyName;
+	generatePDF_downloadPaidOrderListFunction(orderHtml,pdfName);
+}
+async function downloadPaidOrderListFunction(){
+	$("#downloadPaidOrderListButton").click(function(){
+		$("#orderList tr").each(function() {
+		   var orderStatus=$(this).closest('tr').children('input[name="orderStatus"]').val();
+		   if(orderStatus == "4" ) //Đã thanh toán orderstatus=4
+		   {
+		   		downloadPaidOrder(this);
+		   } 
+	    });
+	});
+}
 function printOrderFunction(){
 	$('[name="printButton"]').click(function(){
       var selectedMonth=$('li[name="selectedMonth"]').children("a").children("span").text();
@@ -507,6 +725,7 @@ function formatNumber_receiptAmount_editableTextarea_Receipt_firstTimeRender()
 $(document).ready(function(){
 
 	printOrderFunction();
+	downloadPaidOrderListFunction();
 	//calculate all rentPrice=totalTime*Price
 	calculateTotalPrice();
     //filter function for orderList in manage_order
